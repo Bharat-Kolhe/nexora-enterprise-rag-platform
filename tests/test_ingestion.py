@@ -55,6 +55,15 @@ class FakeVectorService:
         for point in points:
             self.points[str(point.id)] = point
 
+    async def delete_document_points(self, document_id: str) -> None:
+        to_remove = [
+            pid
+            for pid, pt in self.points.items()
+            if str((pt.payload or {}).get("document_id")) == str(document_id)
+        ]
+        for pid in to_remove:
+            del self.points[pid]
+
 
 @pytest.fixture
 def test_settings() -> Settings:
@@ -326,3 +335,49 @@ async def test_state_machine_transitions_and_failure_recovery(
         assert recovered.status == "INDEXED"
         assert recovered.already_exists is False
         assert recovered.document_id == failed_doc.id
+
+
+@pytest.mark.asyncio
+async def test_delete_document_removes_db_and_vectors_with_department_isolation(
+    test_app: FastAPI,
+    fake_vector_service: FakeVectorService,
+    db_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    headers_eng = {"X-Demo-Key": "test-demo-key-secret", "X-Department": "engineering"}
+    headers_hr = {"X-Demo-Key": "test-demo-key-secret", "X-Department": "hr"}
+    sample = b"Engineering runbook entry one. Second sentence for chunking."
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        ingest_resp = await client.post(
+            "/ingest",
+            headers=headers_eng,
+            files={"file": ("eng_notes.txt", sample, "text/plain")},
+        )
+        assert ingest_resp.status_code == 201
+        doc_id = ingest_resp.json()["document_id"]
+        assert len(fake_vector_service.points) > 0
+
+        # Cross-department delete must return 404 and leave document intact
+        cross_del = await client.delete(f"/documents/{doc_id}", headers=headers_hr)
+        assert cross_del.status_code == 404
+        assert len(fake_vector_service.points) > 0
+
+        # Same-department delete removes Qdrant points, ChunkStore, and Document
+        ok_del = await client.delete(f"/documents/{doc_id}", headers=headers_eng)
+        assert ok_del.status_code == 200
+        body = ok_del.json()
+        assert body["document_id"] == doc_id
+        assert body["department"] == "engineering"
+        assert body["deleted"] is True
+        assert len(fake_vector_service.points) == 0
+
+        # Repeating delete returns 404
+        second_del = await client.delete(f"/documents/{doc_id}", headers=headers_eng)
+        assert second_del.status_code == 404
+
+    async with db_session_factory() as db:
+        docs = (await db.execute(select(Document))).scalars().all()
+        chunks = (await db.execute(select(ChunkStore))).scalars().all()
+        assert docs == []
+        assert chunks == []

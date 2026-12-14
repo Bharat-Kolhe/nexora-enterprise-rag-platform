@@ -33,8 +33,6 @@ rank-bm25==0.2.2
 flashrank==0.2.9
 openai==1.58.1
 
-# Testing
-pytest==8.3.4
-pytest-asyncio==0.24.0
-httpx==0.28.1
-aiosqlite==0.20.0
+# Frontend UI (Served alongside API via Nginx in single-container Render deploy)
+streamlit==1.41.1
+requests==2.32.3

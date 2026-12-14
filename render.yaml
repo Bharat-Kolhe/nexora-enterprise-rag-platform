@@ -53,3 +53,5 @@ services:
         value: 5/minute
       - key: RATE_LIMIT_INGEST
         value: 3/minute
+      - key: NEXORA_API_URL
+        value: http://127.0.0.1:8000

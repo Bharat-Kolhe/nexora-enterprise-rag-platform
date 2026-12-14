@@ -82,6 +82,15 @@ class DocumentListResponse(BaseModel):
     total: int
 
 
+class DocumentDeleteResponse(BaseModel):
+    """Document deletion confirmation response."""
+
+    document_id: UUID
+    filename: str
+    department: str
+    deleted: bool = True
+
+
 class QueryRequest(BaseModel):
     """Grounded RAG question request."""
 

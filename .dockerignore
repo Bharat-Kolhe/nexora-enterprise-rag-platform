@@ -21,7 +21,6 @@ htmlcov/
 
 # Dev / evaluation artifacts
 requirements-dev.txt
-eval/eval_results.json
 
 # Frontend / Node build artifacts
 node_modules/

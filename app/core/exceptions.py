@@ -75,6 +75,15 @@ class PayloadTooLargeError(NexoraError):
         )
 
 
+class NotFoundError(NexoraError):
+    def __init__(self, message: str = "Requested resource was not found.") -> None:
+        super().__init__(
+            message,
+            status_code=status.HTTP_404_NOT_FOUND,
+            error_code="not_found",
+        )
+
+
 class ServiceUnavailableError(NexoraError):
     def __init__(self, message: str = "Service is temporarily unavailable.") -> None:
         super().__init__(
