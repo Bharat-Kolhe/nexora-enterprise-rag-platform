@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: nexora-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: Nexora
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: QDRANT_COLLECTION_NAME
+        value: nexora_chunks
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: PRIMARY_LLM_MODEL
+        value: meta-llama/llama-3.3-70b-instruct:free
+      - key: FALLBACK_LLM_MODEL
+        value: qwen/qwen-2.5-72b-instruct:free
+      - key: LLM_MAX_TOKENS
+        value: "800"
+      - key: DEMO_API_KEY
+        sync: false
+      - key: DEFAULT_DEPARTMENT
+        value: general
+      - key: ALLOWED_DEPARTMENTS
+        value: general,engineering,hr,finance,legal
+      - key: CORS_ORIGINS
+        sync: false
+      - key: EMBEDDING_MODEL
+        value: BAAI/bge-small-en-v1.5
+      - key: EMBEDDING_DIMENSION
+        value: "384"
+      - key: RERANKER_MODEL
+        value: ms-marco-MiniLM-L-12-v2
+      - key: RERANKER_SCORE_THRESHOLD
+        value: "0.35"
+      - key: MAX_UPLOAD_SIZE_BYTES
+        value: "2097152"
+      - key: RATE_LIMIT_QUERY
+        value: 5/minute
+      - key: RATE_LIMIT_INGEST
+        value: 3/minute

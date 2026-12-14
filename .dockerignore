@@ -1,0 +1,36 @@
+# Version control & local secrets
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Embedded vector data & local caches
+qdrant_data/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Dev / evaluation artifacts
+requirements-dev.txt
+eval/eval_results.json
+
+# Frontend / Node build artifacts
+node_modules/
+dist/
+build/
+coverage/
+
+# OS & editor files
+.DS_Store
+*.log
+.idea/
+.vscode/
