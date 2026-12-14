@@ -1,0 +1,40 @@
+# Core API & Server
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+
+# Validation & Configuration
+pydantic==2.10.3
+pydantic-settings==2.7.0
+
+# Database & Migrations
+SQLAlchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+greenlet==3.1.1
+
+# File Uploads & Rate Limiting
+python-multipart==0.0.19
+slowapi==0.1.9
+
+# Structured Logging
+python-json-logger==3.2.1
+
+# Document Parsing, Chunking, Embeddings & Vector Store (Phase 2)
+pypdf==5.1.0
+python-docx==1.1.2
+fastembed==0.5.0
+qdrant-client==1.12.1
+langchain-core==0.3.28
+langchain-community==0.3.13
+langchain-experimental==0.3.4
+
+# Hybrid Retrieval, Reranking & LLM Inference (Phase 3)
+rank-bm25==0.2.2
+flashrank==0.2.9
+openai==1.58.1
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.24.0
+httpx==0.28.1
+aiosqlite==0.20.0
