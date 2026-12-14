@@ -20,7 +20,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 UVICORN_PID=$!
 
 streamlit run frontend/app.py \
-    --server.host 127.0.0.1 \
+    --server.address 127.0.0.1 \
     --server.port 8501 \
     --server.headless true \
     --server.enableCORS false \
@@ -28,7 +28,7 @@ streamlit run frontend/app.py \
     --browser.gatherUsageStats false &
 STREAMLIT_PID=$!
 
-nginx -c /tmp/nginx.conf -g "daemon off;" &
+nginx -e /dev/stderr -c /tmp/nginx.conf -g "daemon off;" &
 NGINX_PID=$!
 
 wait -n "$UVICORN_PID" "$STREAMLIT_PID" "$NGINX_PID"
