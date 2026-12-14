@@ -25,8 +25,7 @@ STATUS_FILTER_OPTIONS = [
     "CHUNKS_STORED",
     "VECTORS_UPSERTED",
 ]
-LOCAL_API_URL = "http://127.0.0.1:8000"
-RENDER_API_URL = "https://nexora-enterprise-rag-platform.onrender.com"
+DEFAULT_API_URL = "http://127.0.0.1:8000"
 EVAL_RESULTS_PATH = Path(__file__).resolve().parent.parent / "eval" / "eval_results.json"
 
 DEPARTMENT_PROMPTS: dict[str, list[str]] = {
@@ -232,8 +231,6 @@ def init_session_state() -> None:
     """Initialize persistent UI state across Streamlit reruns."""
     env_demo_key = os.getenv("NEXORA_DEMO_KEY", "")
     defaults: dict[str, Any] = {
-        "api_preset": "Integrated Backend (Default)",
-        "custom_api_url": os.getenv("NEXORA_API_URL", LOCAL_API_URL),
         "demo_key": env_demo_key,
         "admin_key": "",
         "department": "engineering",
@@ -530,35 +527,10 @@ def render_sidebar() -> tuple[str | None, str, str, str]:
             help="Required for document ingestion and deletion when ADMIN_API_KEY is enabled.",
         )
 
-        with st.expander("Advanced: API Endpoint", expanded=False):
-            preset = st.radio(
-                "API Target",
-                options=["Integrated Backend (Default)", "Live Render API", "Custom URL"],
-                key="api_preset",
-                horizontal=False,
-            )
-            if preset == "Integrated Backend (Default)":
-                raw_base_url = os.getenv("NEXORA_API_URL", LOCAL_API_URL)
-            elif preset == "Live Render API":
-                raw_base_url = RENDER_API_URL
-            else:
-                raw_base_url = st.text_input(
-                    "Custom API Base URL",
-                    key="custom_api_url",
-                    placeholder="https://your-nexora-api.onrender.com",
-                )
-            if env_demo_configured:
-                override_demo = st.text_input(
-                    "Override X-Demo-Key",
-                    type="password",
-                    key="demo_key",
-                    help="Overrides pre-configured NEXORA_DEMO_KEY.",
-                )
-                demo_key = override_demo
-
+        raw_base_url = os.getenv("NEXORA_API_URL", DEFAULT_API_URL)
         base_url = validate_api_base_url(raw_base_url)
         if base_url is None:
-            st.error("Enter a valid http:// or https:// API URL.")
+            st.error("Invalid NEXORA_API_URL configuration.")
 
         # Auto-refresh status once on initial load or when URL/department/keys change.
         last_conn_sig = (base_url, department, bool(demo_key.strip()), admin_key.strip())
