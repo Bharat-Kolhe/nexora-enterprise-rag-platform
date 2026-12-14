@@ -1,0 +1,137 @@
+{
+  "evaluated_at": "2026-12-14T05:51:14.465913+00:00",
+  "conditions": {
+    "api_url": "http://localhost:8000",
+    "dataset_path": "E:\\nexora-enterpise-rag-platform\\eval\\dataset.json",
+    "dataset_size": 10,
+    "ragas_evaluated_samples": 4,
+    "evaluator_llm": "openrouter/free",
+    "evaluator_embeddings": "BAAI/bge-small-en-v1.5",
+    "reranker_model": "ms-marco-MiniLM-L-12-v2",
+    "reranker_score_threshold": 0.01
+  },
+  "ragas_metrics": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.9021,
+    "context_precision": null,
+    "context_recall": 1.0
+  },
+  "operational_metrics": {
+    "mean_latency_ms": 7838.55,
+    "p95_latency_ms": 24417.01,
+    "refusal_rate": 0.6,
+    "refusal_accuracy": 0.8
+  },
+  "cases": [
+    {
+      "id": "eval-01",
+      "category": "answerable",
+      "department": "hr",
+      "expected_refusal": false,
+      "hallucination_guard_triggered": false,
+      "refusal_behavior_correct": true,
+      "citation_count": 1,
+      "model": "openrouter/free",
+      "latency_ms": 24417.01
+    },
+    {
+      "id": "eval-02",
+      "category": "answerable",
+      "department": "engineering",
+      "expected_refusal": false,
+      "hallucination_guard_triggered": false,
+      "refusal_behavior_correct": true,
+      "citation_count": 1,
+      "model": "openrouter/free",
+      "latency_ms": 8985.8
+    },
+    {
+      "id": "eval-03",
+      "category": "keyword_acronym",
+      "department": "engineering",
+      "expected_refusal": false,
+      "hallucination_guard_triggered": false,
+      "refusal_behavior_correct": true,
+      "citation_count": 1,
+      "model": "openrouter/free",
+      "latency_ms": 6960.33
+    },
+    {
+      "id": "eval-04",
+      "category": "keyword_acronym",
+      "department": "finance",
+      "expected_refusal": false,
+      "hallucination_guard_triggered": true,
+      "refusal_behavior_correct": false,
+      "citation_count": 0,
+      "model": "openrouter/free",
+      "latency_ms": 6642.64
+    },
+    {
+      "id": "eval-05",
+      "category": "answerable",
+      "department": "legal",
+      "expected_refusal": false,
+      "hallucination_guard_triggered": false,
+      "refusal_behavior_correct": true,
+      "citation_count": 1,
+      "model": "openrouter/free",
+      "latency_ms": 5216.65
+    },
+    {
+      "id": "eval-06",
+      "category": "keyword_acronym",
+      "department": "engineering",
+      "expected_refusal": false,
+      "hallucination_guard_triggered": true,
+      "refusal_behavior_correct": false,
+      "citation_count": 0,
+      "model": "openrouter/free",
+      "latency_ms": 14548.39
+    },
+    {
+      "id": "eval-07",
+      "category": "unanswerable",
+      "department": "hr",
+      "expected_refusal": true,
+      "hallucination_guard_triggered": true,
+      "refusal_behavior_correct": true,
+      "citation_count": 0,
+      "model": null,
+      "latency_ms": 3235.53
+    },
+    {
+      "id": "eval-08",
+      "category": "unanswerable",
+      "department": "finance",
+      "expected_refusal": true,
+      "hallucination_guard_triggered": true,
+      "refusal_behavior_correct": true,
+      "citation_count": 0,
+      "model": null,
+      "latency_ms": 3197.87
+    },
+    {
+      "id": "eval-09",
+      "category": "department_isolation",
+      "department": "hr",
+      "expected_refusal": true,
+      "hallucination_guard_triggered": true,
+      "refusal_behavior_correct": true,
+      "citation_count": 0,
+      "model": null,
+      "latency_ms": 2596.31
+    },
+    {
+      "id": "eval-10",
+      "category": "department_isolation",
+      "department": "finance",
+      "expected_refusal": true,
+      "hallucination_guard_triggered": true,
+      "refusal_behavior_correct": true,
+      "citation_count": 0,
+      "model": null,
+      "latency_ms": 2584.96
+    }
+  ]
+}

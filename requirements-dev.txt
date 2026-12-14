@@ -1,0 +1,10 @@
+-r requirements.txt
+
+# Offline RAG Evaluation Dependencies (excluded from production Docker/Render image)
+ragas==0.2.9
+datasets==3.2.0
+langchain-openai==0.2.14
+
+# Optional Lightweight Demo UI (excluded from production Docker/Render image)
+streamlit==1.41.1
+requests==2.32.3

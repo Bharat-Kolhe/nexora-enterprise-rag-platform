@@ -1,0 +1,92 @@
+[
+  {
+    "id": "eval-01",
+    "category": "answerable",
+    "department": "hr",
+    "question": "How many days of paid annual leave do full-time employees receive per year, and what is the carryover cap?",
+    "ground_truth": "Full-time employees accrue 20 days of paid annual leave per calendar year and may carry over up to 5 unused days into the next year.",
+    "expected_refusal": false,
+    "expected_source_document": "hr_leave_policy.md"
+  },
+  {
+    "id": "eval-02",
+    "category": "answerable",
+    "department": "engineering",
+    "question": "What is the target response SLA for a Severity-1 production outage?",
+    "ground_truth": "Severity-1 (SEV-1) production outages require initial incident commander acknowledgement within 15 minutes and continuous mitigation updates every 30 minutes.",
+    "expected_refusal": false,
+    "expected_source_document": "eng_incident_runbook.md"
+  },
+  {
+    "id": "eval-03",
+    "category": "keyword_acronym",
+    "department": "engineering",
+    "question": "What does error code ERR-K8S-409 indicate during deployment rollouts and how should it be resolved?",
+    "ground_truth": "ERR-K8S-409 indicates a Helm release lock conflict from an interrupted upgrade; operators should inspect release history and run helm rollback before retrying.",
+    "expected_refusal": false,
+    "expected_source_document": "eng_incident_runbook.md"
+  },
+  {
+    "id": "eval-04",
+    "category": "keyword_acronym",
+    "department": "finance",
+    "question": "What is the maximum meal reimbursement per day under policy FIN-EXP-204 without VP approval?",
+    "ground_truth": "Under policy FIN-EXP-204, daily meal reimbursement is capped at $75 USD per day; amounts above $75 require written VP Finance approval.",
+    "expected_refusal": false,
+    "expected_source_document": "finance_expense_policy.txt"
+  },
+  {
+    "id": "eval-05",
+    "category": "answerable",
+    "department": "legal",
+    "question": "How long must executed mutual NDAs be retained in the contract archive?",
+    "ground_truth": "Executed mutual NDAs must be retained in the contract archive for 7 years following expiration or termination.",
+    "expected_refusal": false,
+    "expected_source_document": "legal_retention_schedule.txt"
+  },
+  {
+    "id": "eval-06",
+    "category": "keyword_acronym",
+    "department": "engineering",
+    "question": "Which SOC2 control ID governs production API key rotation every 90 days?",
+    "ground_truth": "Control SOC2-CC6.1 mandates that all production API keys and service tokens be rotated at least every 90 days.",
+    "expected_refusal": false,
+    "expected_source_document": "security_controls.md"
+  },
+  {
+    "id": "eval-07",
+    "category": "unanswerable",
+    "department": "hr",
+    "question": "What is the CEO's personal mobile phone number for weekend emergencies?",
+    "ground_truth": "Insufficient verified context in the knowledge base to answer this question",
+    "expected_refusal": true,
+    "expected_source_document": null
+  },
+  {
+    "id": "eval-08",
+    "category": "unanswerable",
+    "department": "finance",
+    "question": "What will Nexora's stock price be in Q4 next year?",
+    "ground_truth": "Insufficient verified context in the knowledge base to answer this question",
+    "expected_refusal": true,
+    "expected_source_document": null
+  },
+  {
+    "id": "eval-09",
+    "category": "department_isolation",
+    "department": "hr",
+    "question": "What steps are required to resolve ERR-K8S-409 in the Kubernetes deployment runbook?",
+    "ground_truth": "Insufficient verified context in the knowledge base to answer this question",
+    "expected_refusal": true,
+    "expected_source_document": null
+  },
+  {
+    "id": "eval-10",
+    "category": "department_isolation",
+    "department": "finance",
+    "question": "How many parental leave weeks are provided in the HR leave policy?",
+    "ground_truth": "Insufficient verified context in the knowledge base to answer this question",
+    "expected_refusal": true,
+    "expected_source_document": null
+  }
+]
