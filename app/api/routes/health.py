@@ -38,11 +38,14 @@ async def health_check(
 async def auth_check(
     request: Request,
     auth: AuthContext = Depends(get_department_scope),
+    settings: Settings = Depends(get_settings),
 ) -> AuthCheckResponse:
     """Protected route validating X-Demo-Key and resolving X-Department scope."""
     return AuthCheckResponse(
         authenticated=auth.authenticated,
         department=auth.department,
         allowed_departments=list(auth.allowed_departments),
+        admin_required=bool(settings.admin_api_key),
+        admin_authorized=auth.admin_authorized,
         request_id=getattr(request.state, "request_id", None),
     )

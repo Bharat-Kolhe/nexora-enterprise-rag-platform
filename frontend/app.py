@@ -230,10 +230,12 @@ def format_timestamp(raw_ts: str | None) -> str:
 
 def init_session_state() -> None:
     """Initialize persistent UI state across Streamlit reruns."""
+    env_demo_key = os.getenv("NEXORA_DEMO_KEY", "")
     defaults: dict[str, Any] = {
-        "api_preset": "Local (127.0.0.1:8000)",
+        "api_preset": "Integrated Backend (Default)",
         "custom_api_url": os.getenv("NEXORA_API_URL", LOCAL_API_URL),
-        "demo_key": os.getenv("NEXORA_DEMO_KEY", ""),
+        "demo_key": env_demo_key,
+        "admin_key": "",
         "department": "engineering",
         "health_state": None,
         "auth_state": None,
@@ -251,11 +253,19 @@ def init_session_state() -> None:
             st.session_state[key] = value
 
 
-def api_headers(demo_key: str, department: str, *, json_body: bool = False) -> dict[str, str]:
+def api_headers(
+    demo_key: str,
+    department: str,
+    *,
+    admin_key: str = "",
+    json_body: bool = False,
+) -> dict[str, str]:
     headers = {
         "X-Demo-Key": demo_key,
         "X-Department": department,
     }
+    if admin_key.strip():
+        headers["X-Admin-Key"] = admin_key.strip()
     if json_body:
         headers["Content-Type"] = "application/json"
     return headers
@@ -293,8 +303,13 @@ def fetch_health(base_url: str) -> dict[str, Any]:
         }
 
 
-def fetch_auth_check(base_url: str, demo_key: str, department: str) -> dict[str, Any]:
-    """Verify X-Demo-Key and X-Department via GET /auth-check."""
+def fetch_auth_check(
+    base_url: str,
+    demo_key: str,
+    department: str,
+    admin_key: str = "",
+) -> dict[str, Any]:
+    """Verify X-Demo-Key, optional X-Admin-Key, and X-Department via GET /auth-check."""
     if not demo_key.strip():
         return {
             "ok": False,
@@ -304,7 +319,7 @@ def fetch_auth_check(base_url: str, demo_key: str, department: str) -> dict[str,
     try:
         resp = requests.get(
             f"{base_url}/auth-check",
-            headers=api_headers(demo_key, department),
+            headers=api_headers(demo_key, department, admin_key=admin_key),
             timeout=20,
         )
         if resp.status_code == 200:
@@ -361,12 +376,13 @@ def delete_document_request(
     demo_key: str,
     department: str,
     document_id: str,
+    admin_key: str = "",
 ) -> dict[str, Any]:
     """Call DELETE /documents/{document_id} within the active department scope."""
     try:
         resp = requests.delete(
             f"{base_url}/documents/{document_id}",
-            headers=api_headers(demo_key, department),
+            headers=api_headers(demo_key, department, admin_key=admin_key),
             timeout=30,
         )
         if resp.status_code == 200:
@@ -444,14 +460,19 @@ def render_hero_header(base_url: str | None, department: str) -> None:
         api_pill = '<span class="nexora-pill pill-warn">Status Unchecked</span>'
 
     if auth and auth.get("ok"):
-        auth_pill = '<span class="nexora-pill pill-ok">Key Verified</span>'
+        adata = auth["data"] or {}
+        if adata.get("admin_required") and not adata.get("admin_authorized", True):
+            auth_pill = '<span class="nexora-pill pill-ok">Demo Ready (Read-Only)</span>'
+        elif adata.get("admin_required") and adata.get("admin_authorized"):
+            auth_pill = '<span class="nexora-pill pill-ok">Admin Unlocked</span>'
+        else:
+            auth_pill = '<span class="nexora-pill pill-ok">Key Verified</span>'
     elif st.session_state.get("demo_key", "").strip():
         auth_pill = '<span class="nexora-pill pill-warn">Auth Unverified</span>'
     else:
         auth_pill = '<span class="nexora-pill pill-err">No API Key</span>'
 
     dept_pill = f'<span class="nexora-pill pill-dept">Scope: {html.escape(department.upper())}</span>'
-    target_label = html.escape(base_url or "Invalid URL")
 
     st.markdown(
         f"""
@@ -460,7 +481,7 @@ def render_hero_header(base_url: str | None, department: str) -> None:
             <div>
               <p class="nexora-title">Nexora — Enterprise Knowledge Workspace</p>
               <p class="nexora-subtitle">
-                Hybrid Dense + BM25 (RRF) &bull; FlashRank Refusal Gate &bull; Grounded Citations &bull; Target: <code>{target_label}</code>
+                Hybrid Dense + BM25 (RRF) &bull; FlashRank Refusal Gate &bull; Department-Isolated Grounded Citations
               </p>
             </div>
             <div class="nexora-badges">
@@ -475,38 +496,12 @@ def render_hero_header(base_url: str | None, department: str) -> None:
     )
 
 
-def render_sidebar() -> tuple[str | None, str, str]:
+def render_sidebar() -> tuple[str | None, str, str, str]:
     """Render connection, auth verification, department scoping, and health panel."""
+    env_demo_configured = bool(os.getenv("NEXORA_DEMO_KEY", "").strip())
+
     with st.sidebar:
-        st.header("Workspace Connection")
-
-        preset = st.radio(
-            "API Target",
-            options=["Local (127.0.0.1:8000)", "Live Render API", "Custom URL"],
-            key="api_preset",
-            horizontal=False,
-        )
-        if preset == "Local (127.0.0.1:8000)":
-            raw_base_url = LOCAL_API_URL
-        elif preset == "Live Render API":
-            raw_base_url = RENDER_API_URL
-        else:
-            raw_base_url = st.text_input(
-                "Custom API Base URL",
-                key="custom_api_url",
-                placeholder="https://your-nexora-api.onrender.com",
-            )
-
-        base_url = validate_api_base_url(raw_base_url)
-        if base_url is None:
-            st.error("Enter a valid http:// or https:// URL.")
-
-        demo_key = st.text_input(
-            "X-Demo-Key",
-            type="password",
-            key="demo_key",
-            help="Shared API key configured in DEMO_API_KEY.",
-        )
+        st.header("Workspace Scope")
 
         prev_dept = st.session_state.get("department", "engineering")
         department = st.selectbox(
@@ -517,13 +512,63 @@ def render_sidebar() -> tuple[str | None, str, str]:
             help="Strictly isolates document ingestion, document listing, and RAG retrieval.",
         )
 
-        # Auto-refresh status once on initial load or when URL/department changes.
-        last_conn_sig = (base_url, department, bool(demo_key.strip()))
+        if env_demo_configured:
+            st.success("Public Demo Session Active")
+            demo_key = st.session_state.get("demo_key", "")
+        else:
+            demo_key = st.text_input(
+                "X-Demo-Key",
+                type="password",
+                key="demo_key",
+                help="Shared API key configured in DEMO_API_KEY.",
+            )
+
+        admin_key = st.text_input(
+            "X-Admin-Key (Optional — Upload / Delete)",
+            type="password",
+            key="admin_key",
+            help="Required for document ingestion and deletion when ADMIN_API_KEY is enabled.",
+        )
+
+        with st.expander("Advanced: API Endpoint", expanded=False):
+            preset = st.radio(
+                "API Target",
+                options=["Integrated Backend (Default)", "Live Render API", "Custom URL"],
+                key="api_preset",
+                horizontal=False,
+            )
+            if preset == "Integrated Backend (Default)":
+                raw_base_url = os.getenv("NEXORA_API_URL", LOCAL_API_URL)
+            elif preset == "Live Render API":
+                raw_base_url = RENDER_API_URL
+            else:
+                raw_base_url = st.text_input(
+                    "Custom API Base URL",
+                    key="custom_api_url",
+                    placeholder="https://your-nexora-api.onrender.com",
+                )
+            if env_demo_configured:
+                override_demo = st.text_input(
+                    "Override X-Demo-Key",
+                    type="password",
+                    key="demo_key",
+                    help="Overrides pre-configured NEXORA_DEMO_KEY.",
+                )
+                demo_key = override_demo
+
+        base_url = validate_api_base_url(raw_base_url)
+        if base_url is None:
+            st.error("Enter a valid http:// or https:// API URL.")
+
+        # Auto-refresh status once on initial load or when URL/department/keys change.
+        last_conn_sig = (base_url, department, bool(demo_key.strip()), admin_key.strip())
         if base_url is not None and st.session_state.get("_last_conn_sig") != last_conn_sig:
             st.session_state["_last_conn_sig"] = last_conn_sig
             st.session_state["health_state"] = fetch_health(base_url)
             if demo_key.strip():
-                st.session_state["auth_state"] = fetch_auth_check(base_url, demo_key, department)
+                st.session_state["auth_state"] = fetch_auth_check(
+                    base_url, demo_key, department, admin_key
+                )
                 st.session_state["docs_cache"] = None
             else:
                 st.session_state["auth_state"] = None
@@ -532,7 +577,9 @@ def render_sidebar() -> tuple[str | None, str, str]:
             if base_url is not None:
                 with st.spinner("Checking /health and /auth-check..."):
                     st.session_state["health_state"] = fetch_health(base_url)
-                    st.session_state["auth_state"] = fetch_auth_check(base_url, demo_key, department)
+                    st.session_state["auth_state"] = fetch_auth_check(
+                        base_url, demo_key, department, admin_key
+                    )
                     st.session_state["docs_cache"] = None
 
         st.divider()
@@ -561,7 +608,12 @@ def render_sidebar() -> tuple[str | None, str, str]:
         if auth is not None:
             if auth["ok"]:
                 adata = auth["data"]
-                st.success(f"Authenticated in '{adata.get('department', department)}'")
+                mode_label = (
+                    "Admin Unlocked"
+                    if not adata.get("admin_required") or adata.get("admin_authorized")
+                    else "Read-Only Demo"
+                )
+                st.success(f"Scope: '{adata.get('department', department)}' ({mode_label})")
             else:
                 st.error(auth["error"])
 
@@ -571,7 +623,7 @@ def render_sidebar() -> tuple[str | None, str, str]:
             "Note: Render free tier cold starts can take 30–50s on the first request."
         )
 
-    return base_url, demo_key, department
+    return base_url, demo_key, admin_key, department
 
 
 def render_citation_card(idx: int, cit: dict[str, Any], matched_chunk: dict[str, Any] | None) -> None:
@@ -764,130 +816,145 @@ def render_query_tab(base_url: str, demo_key: str, department: str) -> None:
                 render_assistant_result(entry)
 
 
-def render_documents_tab(base_url: str, demo_key: str, department: str) -> None:
+def render_documents_tab(
+    base_url: str,
+    demo_key: str,
+    admin_key: str,
+    department: str,
+) -> None:
     """Render Document Vault (multi-file upload + paginated corpus explorer)."""
+    auth = st.session_state.get("auth_state")
+    adata = (auth or {}).get("data") or {}
+    write_locked = bool(adata.get("admin_required") and not adata.get("admin_authorized", True))
+
     st.subheader(f"Document Ingestion ({department})")
-    st.caption(
-        "Upload `.pdf`, `.docx`, `.txt`, or `.md` files (max 2 MB each). "
-        "Note: `POST /ingest` is rate-limited to 3 uploads/minute."
-    )
+    if write_locked:
+        st.info(
+            "Read-Only Public Demo: You can browse indexed documents and test Q&A freely. "
+            "Enter `X-Admin-Key` in the sidebar to upload or delete documents."
+        )
+    else:
+        st.caption(
+            "Upload `.pdf`, `.docx`, `.txt`, or `.md` files (max 2 MB each). "
+            "Note: `POST /ingest` is rate-limited to 3 uploads/minute."
+        )
 
-    uploaded_files = st.file_uploader(
-        "Drop knowledge documents here",
-        type=["pdf", "docx", "txt", "md"],
-        accept_multiple_files=True,
-        key=f"uploader_{department}",
-    )
+        uploaded_files = st.file_uploader(
+            "Drop knowledge documents here",
+            type=["pdf", "docx", "txt", "md"],
+            accept_multiple_files=True,
+            key=f"uploader_{department}",
+        )
 
-    if uploaded_files:
-        preview_rows = [
-            {
-                "Filename": f.name,
-                "Size": format_bytes(len(f.getvalue())),
-                "Within 2 MB Limit": len(f.getvalue()) <= MAX_UPLOAD_BYTES and len(f.getvalue()) > 0,
-            }
-            for f in uploaded_files
-        ]
-        st.dataframe(preview_rows, use_container_width=True, hide_index=True)
+        if uploaded_files:
+            preview_rows = [
+                {
+                    "Filename": f.name,
+                    "Size": format_bytes(len(f.getvalue())),
+                    "Within 2 MB Limit": len(f.getvalue()) <= MAX_UPLOAD_BYTES and len(f.getvalue()) > 0,
+                }
+                for f in uploaded_files
+            ]
+            st.dataframe(preview_rows, use_container_width=True, hide_index=True)
 
-    if st.button(
-        f"Ingest {len(uploaded_files)} File(s)" if uploaded_files else "Ingest Document(s)",
-        type="primary",
-        disabled=not uploaded_files,
-    ):
-        if not demo_key.strip():
-            st.error("Please enter `X-Demo-Key` in the sidebar first.")
-        elif uploaded_files:
-            results_log: list[dict[str, str]] = []
-            progress = st.progress(0.0, text="Starting ingestion...")
-            total_files = len(uploaded_files)
+        if st.button(
+            f"Ingest {len(uploaded_files)} File(s)" if uploaded_files else "Ingest Document(s)",
+            type="primary",
+            disabled=not uploaded_files,
+        ):
+            if not demo_key.strip():
+                st.error("Please enter `X-Demo-Key` in the sidebar first.")
+            elif uploaded_files:
+                results_log: list[dict[str, str]] = []
+                progress = st.progress(0.0, text="Starting ingestion...")
+                total_files = len(uploaded_files)
 
-            for idx, uploaded in enumerate(uploaded_files, start=1):
-                raw_bytes = uploaded.getvalue()
-                if len(raw_bytes) == 0:
-                    results_log.append(
-                        {"Filename": uploaded.name, "Outcome": "Error", "Detail": "File is empty."}
-                    )
-                elif len(raw_bytes) > MAX_UPLOAD_BYTES:
-                    results_log.append(
-                        {
-                            "Filename": uploaded.name,
-                            "Outcome": "Error",
-                            "Detail": f"Exceeds 2 MB limit ({format_bytes(len(raw_bytes))}).",
-                        }
-                    )
-                else:
-                    progress.progress(
-                        (idx - 1) / total_files,
-                        text=f"Ingesting {uploaded.name} ({idx}/{total_files})...",
-                    )
-                    try:
-                        resp = requests.post(
-                            f"{base_url}/ingest",
-                            headers=api_headers(demo_key, department),
-                            files={
-                                "file": (
-                                    uploaded.name,
-                                    raw_bytes,
-                                    uploaded.type or "application/octet-stream",
-                                )
-                            },
-                            timeout=120,
+                for idx, uploaded in enumerate(uploaded_files, start=1):
+                    raw_bytes = uploaded.getvalue()
+                    if len(raw_bytes) == 0:
+                        results_log.append(
+                            {"Filename": uploaded.name, "Outcome": "Error", "Detail": "File is empty."}
                         )
-                        if resp.status_code in (200, 201):
-                            data = resp.json()
-                            if data.get("already_exists"):
+                    elif len(raw_bytes) > MAX_UPLOAD_BYTES:
+                        results_log.append(
+                            {
+                                "Filename": uploaded.name,
+                                "Outcome": "Error",
+                                "Detail": f"Exceeds 2 MB limit ({format_bytes(len(raw_bytes))}).",
+                            }
+                        )
+                    else:
+                        progress.progress(
+                            (idx - 1) / total_files,
+                            text=f"Ingesting {uploaded.name} ({idx}/{total_files})...",
+                        )
+                        try:
+                            resp = requests.post(
+                                f"{base_url}/ingest",
+                                headers=api_headers(demo_key, department, admin_key=admin_key),
+                                files={
+                                    "file": (
+                                        uploaded.name,
+                                        raw_bytes,
+                                        uploaded.type or "application/octet-stream",
+                                    )
+                                },
+                                timeout=120,
+                            )
+                            if resp.status_code in (200, 201):
+                                data = resp.json()
+                                if data.get("already_exists"):
+                                    results_log.append(
+                                        {
+                                            "Filename": data["filename"],
+                                            "Outcome": "Deduplicated (already_exists)",
+                                            "Detail": f"{data['chunk_count']} chunks | ID: {data['document_id']}",
+                                        }
+                                    )
+                                else:
+                                    results_log.append(
+                                        {
+                                            "Filename": data["filename"],
+                                            "Outcome": f"Indexed ({data['status']})",
+                                            "Detail": f"{data['chunk_count']} chunks | ID: {data['document_id']}",
+                                        }
+                                    )
+                            elif resp.status_code == 429:
                                 results_log.append(
                                     {
-                                        "Filename": data["filename"],
-                                        "Outcome": "Deduplicated (already_exists)",
-                                        "Detail": f"{data['chunk_count']} chunks | ID: {data['document_id']}",
+                                        "Filename": uploaded.name,
+                                        "Outcome": "Rate Limited (429)",
+                                        "Detail": "POST /ingest allows 3/min. Retry remaining files after 60s.",
                                     }
                                 )
                             else:
                                 results_log.append(
                                     {
-                                        "Filename": data["filename"],
-                                        "Outcome": f"Indexed ({data['status']})",
-                                        "Detail": f"{data['chunk_count']} chunks | ID: {data['document_id']}",
+                                        "Filename": uploaded.name,
+                                        "Outcome": f"Failed ({resp.status_code})",
+                                        "Detail": extract_error_message(resp),
                                     }
                                 )
-                        elif resp.status_code == 429:
+                        except requests.RequestException as exc:
                             results_log.append(
                                 {
                                     "Filename": uploaded.name,
-                                    "Outcome": "Rate Limited (429)",
-                                    "Detail": "POST /ingest allows 3/min. Retry remaining files after 60s.",
+                                    "Outcome": "Network Error",
+                                    "Detail": type(exc).__name__,
                                 }
                             )
-                        else:
-                            results_log.append(
-                                {
-                                    "Filename": uploaded.name,
-                                    "Outcome": f"Failed ({resp.status_code})",
-                                    "Detail": extract_error_message(resp),
-                                }
-                            )
-                    except requests.RequestException as exc:
-                        results_log.append(
-                            {
-                                "Filename": uploaded.name,
-                                "Outcome": "Network Error",
-                                "Detail": type(exc).__name__,
-                            }
-                        )
-                progress.progress(idx / total_files, text=f"Processed {idx}/{total_files} file(s).")
+                    progress.progress(idx / total_files, text=f"Processed {idx}/{total_files} file(s).")
 
-            st.session_state["last_ingest_results"] = results_log
-            st.session_state["docs_cache"] = None
+                st.session_state["last_ingest_results"] = results_log
+                st.session_state["docs_cache"] = None
 
-    if st.session_state.get("last_ingest_results"):
-        with st.expander("Latest Ingestion Run Summary", expanded=True):
-            st.dataframe(
-                st.session_state["last_ingest_results"],
-                use_container_width=True,
-                hide_index=True,
-            )
+        if st.session_state.get("last_ingest_results"):
+            with st.expander("Latest Ingestion Run Summary", expanded=True):
+                st.dataframe(
+                    st.session_state["last_ingest_results"],
+                    use_container_width=True,
+                    hide_index=True,
+                )
 
     st.divider()
     st.subheader(f"Department Knowledge Base ({department})")
@@ -993,42 +1060,45 @@ def render_documents_tab(base_url: str, demo_key: str, department: str) -> None:
                         f"**{doc.get('filename')}** (`{doc.get('status')}`): {doc.get('error_message')}"
                     )
 
-        with st.expander("Delete Document from Knowledge Base"):
-            doc_options = {
-                f"{doc.get('filename')} ({doc.get('status')}, {doc.get('chunk_count')} chunks) — {doc.get('id')}": str(
-                    doc.get("id")
-                )
-                for doc in filtered_items
-            }
-            del_col1, del_col2 = st.columns([4, 1.5])
-            with del_col1:
-                selected_label = st.selectbox(
-                    "Select document to permanently remove",
-                    options=list(doc_options.keys()),
-                    key=f"delete_select_{department}",
-                )
-            with del_col2:
-                confirm_del = st.checkbox(
-                    "Confirm delete",
-                    key=f"delete_confirm_{department}",
-                )
-            if st.button(
-                "Delete Selected Document",
-                type="secondary",
-                disabled=not confirm_del,
-                key=f"delete_btn_{department}",
-            ):
-                target_id = doc_options[selected_label]
-                with st.spinner("Removing vectors from Qdrant and metadata from PostgreSQL..."):
-                    del_res = delete_document_request(base_url, demo_key, department, target_id)
-                if del_res["ok"]:
-                    st.session_state["docs_cache"] = None
-                    st.success(
-                        f"Deleted '{del_res['data']['filename']}' from '{del_res['data']['department']}'."
+        if not write_locked:
+            with st.expander("Delete Document from Knowledge Base"):
+                doc_options = {
+                    f"{doc.get('filename')} ({doc.get('status')}, {doc.get('chunk_count')} chunks) — {doc.get('id')}": str(
+                        doc.get("id")
                     )
-                    st.rerun()
-                else:
-                    st.error(del_res["error"])
+                    for doc in filtered_items
+                }
+                del_col1, del_col2 = st.columns([4, 1.5])
+                with del_col1:
+                    selected_label = st.selectbox(
+                        "Select document to permanently remove",
+                        options=list(doc_options.keys()),
+                        key=f"delete_select_{department}",
+                    )
+                with del_col2:
+                    confirm_del = st.checkbox(
+                        "Confirm delete",
+                        key=f"delete_confirm_{department}",
+                    )
+                if st.button(
+                    "Delete Selected Document",
+                    type="secondary",
+                    disabled=not confirm_del,
+                    key=f"delete_btn_{department}",
+                ):
+                    target_id = doc_options[selected_label]
+                    with st.spinner("Removing vectors from Qdrant and metadata from PostgreSQL..."):
+                        del_res = delete_document_request(
+                            base_url, demo_key, department, target_id, admin_key
+                        )
+                    if del_res["ok"]:
+                        st.session_state["docs_cache"] = None
+                        st.success(
+                            f"Deleted '{del_res['data']['filename']}' from '{del_res['data']['department']}'."
+                        )
+                        st.rerun()
+                    else:
+                        st.error(del_res["error"])
 
     # Pagination controls
     if total > page_size:
@@ -1114,7 +1184,7 @@ def main() -> None:
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
     init_session_state()
 
-    base_url, demo_key, department = render_sidebar()
+    base_url, demo_key, admin_key, department = render_sidebar()
     render_hero_header(base_url, department)
 
     if base_url is None:
@@ -1129,7 +1199,7 @@ def main() -> None:
         render_query_tab(base_url, demo_key, department)
 
     with tab_docs:
-        render_documents_tab(base_url, demo_key, department)
+        render_documents_tab(base_url, demo_key, admin_key, department)
 
     with tab_telemetry:
         render_telemetry_tab(department)

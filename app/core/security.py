@@ -19,6 +19,7 @@ from app.core.exceptions import (
 )
 
 api_key_header = APIKeyHeader(name="X-Demo-Key", auto_error=False)
+admin_key_header = APIKeyHeader(name="X-Admin-Key", auto_error=False)
 limiter = Limiter(key_func=get_remote_address)
 
 _DEPARTMENT_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -44,6 +45,7 @@ class AuthContext:
     authenticated: bool
     department: str
     allowed_departments: tuple[str, ...]
+    admin_authorized: bool = False
 
 
 def require_demo_key(
@@ -68,8 +70,22 @@ def require_demo_key(
     return "authenticated"
 
 
+def is_admin_key_valid(provided_admin_key: str | None, settings: Settings) -> bool:
+    """Return True if ADMIN_API_KEY is unset (fallback to demo auth) or matches X-Admin-Key."""
+    configured_admin = settings.admin_api_key.get_secret_value() if settings.admin_api_key else ""
+    if not configured_admin:
+        return True
+    if not provided_admin_key:
+        return False
+    return hmac.compare_digest(
+        provided_admin_key.encode("utf-8"),
+        configured_admin.encode("utf-8"),
+    )
+
+
 def get_department_scope(
     x_department: str | None = Header(default=None, alias="X-Department"),
+    provided_admin_key: str | None = Security(admin_key_header),
     _auth_state: str = Depends(require_demo_key),
     settings: Settings = Depends(get_settings),
 ) -> AuthContext:
@@ -85,7 +101,18 @@ def get_department_scope(
         authenticated=True,
         department=requested,
         allowed_departments=(requested,),
+        admin_authorized=is_admin_key_valid(provided_admin_key, settings),
     )
+
+
+def require_admin_scope(
+    auth: AuthContext = Depends(get_department_scope),
+    settings: Settings = Depends(get_settings),
+) -> AuthContext:
+    """Require valid X-Admin-Key for mutating routes when ADMIN_API_KEY is configured."""
+    if settings.admin_api_key and not auth.admin_authorized:
+        raise AuthorizationError("Valid X-Admin-Key header is required for document write/delete operations.")
+    return auth
 
 
 def validate_upload_payload(

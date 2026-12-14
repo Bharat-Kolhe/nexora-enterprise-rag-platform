@@ -381,3 +381,57 @@ async def test_delete_document_removes_db_and_vectors_with_department_isolation(
         chunks = (await db.execute(select(ChunkStore))).scalars().all()
         assert docs == []
         assert chunks == []
+
+
+@pytest.mark.asyncio
+async def test_admin_key_protects_ingest_and_delete_when_configured(
+    test_app: FastAPI,
+    test_settings: Settings,
+) -> None:
+    from pydantic import SecretStr
+
+    admin_settings = test_settings.model_copy(
+        update={"admin_api_key": SecretStr("admin-secret-xyz")}
+    )
+    test_app.dependency_overrides[get_settings] = lambda: admin_settings
+
+    demo_headers = {"X-Demo-Key": "test-demo-key-secret", "X-Department": "engineering"}
+    admin_headers = {**demo_headers, "X-Admin-Key": "admin-secret-xyz"}
+    sample = b"Admin-protected policy sentence one. Second sentence for chunking."
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        # /auth-check reports admin_required=True, admin_authorized=False without X-Admin-Key
+        check_demo = await client.get("/auth-check", headers=demo_headers)
+        assert check_demo.status_code == 200
+        assert check_demo.json()["admin_required"] is True
+        assert check_demo.json()["admin_authorized"] is False
+
+        # /documents read remains allowed with X-Demo-Key only
+        docs_resp = await client.get("/documents", headers=demo_headers)
+        assert docs_resp.status_code == 200
+
+        # /ingest blocked without X-Admin-Key (403)
+        denied_ingest = await client.post(
+            "/ingest",
+            headers=demo_headers,
+            files={"file": ("admin_doc.txt", sample, "text/plain")},
+        )
+        assert denied_ingest.status_code == 403
+
+        # /ingest succeeds with X-Admin-Key
+        ok_ingest = await client.post(
+            "/ingest",
+            headers=admin_headers,
+            files={"file": ("admin_doc.txt", sample, "text/plain")},
+        )
+        assert ok_ingest.status_code == 201
+        doc_id = ok_ingest.json()["document_id"]
+
+        # /delete blocked without X-Admin-Key (403)
+        denied_del = await client.delete(f"/documents/{doc_id}", headers=demo_headers)
+        assert denied_del.status_code == 403
+
+        # /delete succeeds with X-Admin-Key
+        ok_del = await client.delete(f"/documents/{doc_id}", headers=admin_headers)
+        assert ok_del.status_code == 200

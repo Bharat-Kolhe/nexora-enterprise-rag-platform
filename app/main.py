@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
         settings.log_level,
         secrets_to_redact=(
             settings.demo_api_key.get_secret_value() if settings.demo_api_key else None,
+            settings.admin_api_key.get_secret_value() if settings.admin_api_key else None,
             settings.openrouter_api_key.get_secret_value()
             if settings.openrouter_api_key
             else None,
@@ -84,7 +85,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Demo-Key", "X-Department", "X-Request-ID"],
+        allow_headers=["Content-Type", "X-Demo-Key", "X-Admin-Key", "X-Department", "X-Request-ID"],
         expose_headers=["X-Process-Time-Ms", "X-Request-ID"],
     )
 

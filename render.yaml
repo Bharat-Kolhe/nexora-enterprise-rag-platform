@@ -33,6 +33,10 @@ services:
         value: "800"
       - key: DEMO_API_KEY
         sync: false
+      - key: ADMIN_API_KEY
+        sync: false
+      - key: NEXORA_DEMO_KEY
+        sync: false
       - key: DEFAULT_DEPARTMENT
         value: general
       - key: ALLOWED_DEPARTMENTS

@@ -39,6 +39,8 @@ class AuthCheckResponse(BaseModel):
     authenticated: bool
     department: str
     allowed_departments: list[str]
+    admin_required: bool = False
+    admin_authorized: bool = True
     request_id: str | None = None
 
 

@@ -70,6 +70,7 @@ class Settings(BaseSettings):
 
     # Security & Access Control
     demo_api_key: SecretStr | None = None
+    admin_api_key: SecretStr | None = None
     default_department: str = Field(default="general", min_length=1, max_length=100)
     allowed_departments: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["general", "engineering", "hr", "finance", "legal"]
@@ -111,7 +112,13 @@ class Settings(BaseSettings):
             return "postgresql+asyncpg://" + url[len("postgresql://") :]
         return url
 
-    @field_validator("qdrant_api_key", "openrouter_api_key", "demo_api_key", mode="before")
+    @field_validator(
+        "qdrant_api_key",
+        "openrouter_api_key",
+        "demo_api_key",
+        "admin_api_key",
+        mode="before",
+    )
     @classmethod
     def _empty_secret_to_none(cls, value: Any) -> Any:
         if isinstance(value, str) and not value.strip():

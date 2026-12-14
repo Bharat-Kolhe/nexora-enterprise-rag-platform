@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import NotFoundError, PayloadTooLargeError
-from app.core.security import AuthContext, get_department_scope, limiter
+from app.core.security import AuthContext, get_department_scope, limiter, require_admin_scope
 from app.db.models import ChunkStore, Document, IngestionStatus
 from app.db.session import get_db
 from app.schemas.api import (
@@ -34,7 +34,7 @@ async def ingest_document(
     request: Request,
     response: Response,
     file: UploadFile = File(...),
-    auth: AuthContext = Depends(get_department_scope),
+    auth: AuthContext = Depends(require_admin_scope),
     db: AsyncSession = Depends(get_db),
     vector_service: EmbeddingAndVectorStore = Depends(get_vector_service),
     settings: Settings = Depends(get_settings),
@@ -103,7 +103,7 @@ async def list_documents(
 )
 async def delete_document(
     document_id: UUID,
-    auth: AuthContext = Depends(get_department_scope),
+    auth: AuthContext = Depends(require_admin_scope),
     db: AsyncSession = Depends(get_db),
     vector_service: EmbeddingAndVectorStore = Depends(get_vector_service),
 ) -> DocumentDeleteResponse:
